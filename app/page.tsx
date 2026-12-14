@@ -8,7 +8,6 @@ import { HowItWorks } from '@/components/HowItWorks'
 import { ProductDemo } from '@/components/ProductDemo'
 import { UnderwritingShowcase } from '@/components/UnderwritingShowcase'
 import { Features } from '@/components/Features'
-import { Pricing } from '@/components/Pricing'
 import { TrustBar } from '@/components/TrustBar'
 import { FAQ } from '@/components/FAQ'
 import { FooterCTA } from '@/components/FooterCTA'
@@ -50,8 +49,6 @@ export default function HomePage() {
       <Features />
       <hr className="divider" />
       <TrustBar />
-      <hr className="divider" />
-      <Pricing />
       <hr className="divider" />
       <FAQ />
       <hr className="divider" />

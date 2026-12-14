@@ -13,12 +13,7 @@ import UnderwritingAccessCard from '@/components/settings/UnderwritingAccessCard
 import UnderwritingQualityLab from '@/components/settings/UnderwritingQualityLab'
 import BrokerPortalSettings from '@/components/settings/BrokerPortalSettings'
 
-interface Props {
-  searchParams: Promise<{ success?: string }>
-}
-
-export default async function SettingsPage({ searchParams }: Props) {
-  const { success } = await searchParams
+export default async function SettingsPage() {
   const supabase = await createClient()
 
   const { data: { user } } = await supabase.auth.getUser()
@@ -32,8 +27,8 @@ export default async function SettingsPage({ searchParams }: Props) {
   const firmId = profile?.firm_id ?? ''
   const firmName = (profile?.firms as any)?.name ?? 'My Firm'
   const subscriptionId = (profile?.firms as any)?.stripe_subscription_id as string | null
-  const isSubscribed = !!subscriptionId
   const isAdmin = profile?.role === 'admin'
+  const showBilling = isAdmin && Boolean(subscriptionId)
   const inboxSlug = (profile?.firms as any)?.inbox_slug as string | null
   const brokerPortalEnabled = Boolean((profile?.firms as any)?.broker_portal_enabled)
   const portalUrl = inboxSlug
@@ -43,7 +38,7 @@ export default async function SettingsPage({ searchParams }: Props) {
   // Check if cancellation is already scheduled
   let cancelAtPeriodEnd = false
   let currentPeriodEnd: number | null = null
-  if (subscriptionId) {
+  if (showBilling && subscriptionId) {
     try {
       const stripe = getStripe()
       const sub = await stripe.subscriptions.retrieve(subscriptionId)
@@ -95,6 +90,7 @@ export default async function SettingsPage({ searchParams }: Props) {
       .gte('created_at', underwritingPeriodStart)
       .lt('created_at', underwritingPeriodEnd)
     : { data: [] }
+  const underwritingAllowance = underwritingEntitlement?.monthly_underwrite_allowance ?? 0
   const underwritingCreditsUsed = (underwritingUsageRuns ?? [])
     .filter((item) => !(item.status === 'failed' || item.status === 'canceled') || item.credits_settled > 0)
     .reduce((total, item) => total + Number(item.credits_reserved), 0)
@@ -116,21 +112,15 @@ export default async function SettingsPage({ searchParams }: Props) {
       <div className="app-page-header">
         <p className="app-eyebrow">Workspace</p>
         <h1 className="app-title">Settings</h1>
-        <p className="app-subtitle">Manage your firm configuration, team, pipeline rules, and billing.</p>
+        <p className="app-subtitle">Manage your firm configuration, team, and pipeline rules.</p>
       </div>
-
-      {success === 'true' && (
-        <div className="rounded-lg px-4 py-3" style={{ background: 'rgba(34,197,94,0.08)', border: '1px solid rgba(34,197,94,0.2)', fontSize: '13px', color: '#4ade80', fontWeight: 500 }}>
-          You're subscribed! Welcome to Dealstash Team.
-        </div>
-      )}
 
       <div className="app-settings-grid">
         <nav className="app-settings-nav" aria-label="Settings sections">
           <div className="px-3 py-2">
             <p style={{ color: 'var(--app-faint)', fontSize: '10px', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase' }}>Configuration</p>
           </div>
-          <a href="#billing">Billing</a>
+          {showBilling && <a href="#billing">Billing</a>}
           <a href="#underwriting-beta">Underwriting Pro</a>
           <a href="#quality-lab">OM Quality</a>
           <a href="#team">Team</a>
@@ -147,18 +137,24 @@ export default async function SettingsPage({ searchParams }: Props) {
         </nav>
 
         <div className="app-settings-stack">
-          <section id="billing" className="app-section-anchor">
-            <BillingSettings
-              isSubscribed={isSubscribed}
-              cancelAtPeriodEnd={cancelAtPeriodEnd}
-              currentPeriodEnd={currentPeriodEnd}
-              underwritingEnabled={Boolean(underwritingEntitlement?.underwriting_enabled)}
-              underwritingAllowance={underwritingEntitlement?.monthly_underwrite_allowance ?? 0}
-              underwritingCreditsUsed={underwritingCreditsUsed}
-            />
-          </section>
+          {showBilling && (
+            <section id="billing" className="app-section-anchor">
+              <BillingSettings cancelAtPeriodEnd={cancelAtPeriodEnd} currentPeriodEnd={currentPeriodEnd} />
+            </section>
+          )}
           <section id="underwriting-beta" className="app-section-anchor">
             <UnderwritingAccessCard enabled={Boolean(underwritingEntitlement?.underwriting_enabled)} initialRequest={underwritingAccessRequest ?? null} />
+            {underwritingEntitlement?.underwriting_enabled && (
+              <div className="app-underwriting-usage">
+                <div>
+                  <p>Full Underwrite allowance</p>
+                  <strong>{Math.max(0, underwritingAllowance - underwritingCreditsUsed)} remaining</strong>
+                  <span>{underwritingCreditsUsed} of {underwritingAllowance} used or reserved this period</span>
+                </div>
+                <div className="app-underwriting-usage-track"><span style={{ width: `${underwritingAllowance ? Math.min(100, (underwritingCreditsUsed / underwritingAllowance) * 100) : 0}%` }} /></div>
+                <small>Each approved package includes one Full Underwrite and two revisions. Failed or canceled runs do not consume the allowance.</small>
+              </div>
+            )}
           </section>
           <section id="quality-lab" className="app-section-anchor">
             <UnderwritingQualityLab metrics={qualityMetrics} />

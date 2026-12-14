@@ -415,7 +415,7 @@ export default async function DemoDealPage({ params }: Props) {
         {/* Sign-up CTA */}
         <div className="bg-gray-900 rounded-xl p-6 text-center">
           <p className="text-white font-semibold mb-1">Ready to track your real deals?</p>
-          <p className="text-gray-400 text-sm mb-4">Set up your pipeline in minutes. 30-day free trial, no credit card required.</p>
+          <p className="text-gray-400 text-sm mb-4">Set up your pipeline in minutes. Free to sign up, no credit card required.</p>
           <Link href="/signup" className="inline-block bg-white text-gray-900 text-sm font-semibold px-6 py-2.5 rounded-md hover:bg-gray-100 transition-colors">
             Get started free →
           </Link>

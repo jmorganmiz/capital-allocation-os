@@ -9,7 +9,6 @@ export function Nav() {
         <li><a href="#demo">Product demo</a></li>
         <li><a href="#underwriting">Underwriting</a></li>
         <li><a href="#features">Features</a></li>
-        <li><a href="#pricing">Pricing</a></li>
         <li><a href="#faq">FAQ</a></li>
         <li><Link href="/login">Sign in</Link></li>
       </ul>

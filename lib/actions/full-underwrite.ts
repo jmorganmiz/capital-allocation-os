@@ -6,7 +6,6 @@ import { runMonthlyUnderwriting, ADVANCED_UNDERWRITING_MODEL_VERSION } from '@/l
 import { extractUnderwritingFacts, type ExtractedUnderwritingFact, type UnderwritingDocumentType } from '@/lib/underwriting-extraction'
 import { createAdminClient, createClient } from '@/lib/supabase/server'
 import { INTERNAL_UNDERWRITING_WORKER } from '@/lib/internal/underwriting-worker'
-import { assertFirmAccess } from '@/lib/billing-access'
 import type { Json, UnderwritingAssumption, UnderwritingRun, UnderwritingStep } from '@/lib/types/database'
 
 const EXECUTION_VERSION = `full-underwrite-billable-${ADVANCED_UNDERWRITING_MODEL_VERSION}`
@@ -54,8 +53,6 @@ async function membership() {
   const { data: profile } = await supabase.from('profiles').select('firm_id').eq('id', user.id).single()
   if (!profile) return { error: 'Profile not found.' as const }
 
-  const accessError = await assertFirmAccess(supabase, profile.firm_id)
-  if (accessError) return { error: accessError }
   return { user, firmId: profile.firm_id }
 }
 

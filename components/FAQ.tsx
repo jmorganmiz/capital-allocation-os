@@ -4,8 +4,8 @@ import { useState } from 'react'
 
 const FAQS = [
   {
-    q: 'How does the free trial work?',
-    a: 'You get 30 days free — no credit card required. Your whole team can use every feature from day one. At the end of the trial you can subscribe or export your data.',
+    q: 'Is Dealstash free?',
+    a: 'Yes. Anyone can create a free workspace without a credit card. Underwriting Pro is available through Early Access.',
   },
   {
     q: 'How does the AI parse offering memorandums?',
@@ -24,8 +24,8 @@ const FAQS = [
     a: 'Your data is isolated to your firm. No other firm can see your deals, contacts, notes, or scoring criteria. Data is encrypted at rest and in transit.',
   },
   {
-    q: 'How many users are included?',
-    a: 'Deal Memory is $149 per firm per month. Underwriting Pro is $399 per firm per month through Early Access, including 25 completed Full Underwrites each month and two included revisions per underwrite. Unlimited deterministic Quick Pencils are included with Underwriting Pro.',
+    q: 'Can I invite my team?',
+    a: 'Yes. Invite teammates from your workspace settings.',
   },
   {
     q: 'Does AI calculate the underwriting returns?',
@@ -33,11 +33,7 @@ const FAQS = [
   },
   {
     q: 'What counts as a Full Underwrite?',
-    a: 'A completed Full Underwrite includes the initial approved run, two included revisions, and an IC memo package. Failed or canceled runs do not consume the monthly allowance, and we do not expose provider tokens as a billing unit.',
-  },
-  {
-    q: 'Can I cancel anytime?',
-    a: 'Yes. Cancel from the billing settings at any time. You keep access through the end of your billing period and can export your data before it expires.',
+    a: 'A completed Full Underwrite includes the initial approved run, two included revisions, and an IC memo package. Failed or canceled runs do not consume the monthly allowance.',
   },
 ]
 

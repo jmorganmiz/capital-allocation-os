@@ -1,36 +1,30 @@
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
-import path from 'node:path'
+import { existsSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8')
 
-// Platform-admin actions are operator tooling, not customer workspace writes.
-const EXEMPT_ACTION_FILES = new Set(['platform-admin.ts'])
-
-test('every customer-facing action module enforces billing access', () => {
-  const actionsDir = path.join(ROOT, 'lib', 'actions')
-  const missing = fs.readdirSync(actionsDir)
-    .filter((name) => name.endsWith('.ts') && !EXEMPT_ACTION_FILES.has(name))
-    .filter((name) => !fs.readFileSync(path.join(actionsDir, name), 'utf8').includes('assertFirmAccess('))
-  assert.deepEqual(missing, [], `Action modules without a billing gate: ${missing.join(', ')}`)
+test('free workspace routes keep authentication and remove subscription gates', async () => {
+  for (const file of ['lib/auth.ts', 'app/api/analyst/route.ts', 'app/api/analyst/memory/route.ts', 'app/api/import/deals/import/route.ts']) {
+    const source = await read(file)
+    assert.match(source, /auth\.getUser/)
+    assert.match(source, /firm_id/)
+    assert.doesNotMatch(source, /assertFirmAccess|stripe_subscription_status|trial_ends_at/)
+  }
 })
 
-test('shared firm context and AI routes enforce billing access', () => {
-  const requireGate = [
-    'lib/auth.ts',
-    'app/api/analyst/route.ts',
-    'app/api/analyst/memory/route.ts',
-    'app/api/import/deals/import/route.ts',
-  ]
-  for (const file of requireGate) {
-    const source = fs.readFileSync(path.join(ROOT, file), 'utf8')
-    assert.ok(source.includes('assertFirmAccess('), `${file} must call assertFirmAccess`)
+test('broker portal access depends on workspace opt-in', async () => {
+  for (const file of ['app/api/portal/submit/route.ts', 'app/submit/[slug]/page.tsx']) {
+    const source = await read(file)
+    assert.match(source, /if \([^\n]+broker_portal_enabled/)
+    assert.doesNotMatch(source, /getAccessState|stripe_subscription_status|trial_ends_at/)
   }
-  // These routes inherit the gate through getFirmContext instead.
-  for (const file of ['app/api/parse-om/route.ts', 'app/api/import/deals/map-columns/route.ts']) {
-    const source = fs.readFileSync(path.join(ROOT, file), 'utf8')
-    assert.ok(source.includes('getFirmContext'), `${file} must resolve callers through getFirmContext`)
-  }
+})
+
+test('new customers have no checkout and legacy admins can manage subscriptions', async () => {
+  assert.equal(existsSync(new URL('../app/api/stripe/checkout/route.ts', import.meta.url)), false)
+  const settings = await read('app/(app)/settings/page.tsx')
+  assert.match(settings, /const showBilling = isAdmin && Boolean\(subscriptionId\)/)
+  assert.match(await read('components/settings/BillingSettings.tsx'), /\/api\/stripe\/cancel/)
 })

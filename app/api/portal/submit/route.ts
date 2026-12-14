@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createHash } from 'node:crypto'
 import { createAdminClient } from '@/lib/supabase/server'
 import { getResend } from '@/lib/resend'
-import { getAccessState } from '@/lib/workflow.mjs'
 import { matchAgainstBuyBoxes, normalizeKey } from '@/lib/sourcing-match.mjs'
 
 export const runtime = 'nodejs'
@@ -60,12 +59,11 @@ export async function POST(request: NextRequest) {
 
   const { data: firm } = await admin
     .from('firms')
-    .select('id, name, inbox_email, broker_portal_enabled, trial_ends_at, stripe_subscription_status')
+    .select('id, name, inbox_email, broker_portal_enabled')
     .eq('inbox_slug', slug)
     .maybeSingle()
 
-  const access = firm ? getAccessState({ trialEndsAt: firm.trial_ends_at, subscriptionStatus: firm.stripe_subscription_status }) : null
-  if (!firm || !firm.broker_portal_enabled || !access?.allowed) {
+  if (!firm || !firm.broker_portal_enabled) {
     return NextResponse.json({ error: 'This firm is not accepting submissions right now.' }, { status: 404 })
   }
 

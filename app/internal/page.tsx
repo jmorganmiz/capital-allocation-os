@@ -1,7 +1,6 @@
 import { notFound } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase/server'
 import { getInternalContext, can } from '@/lib/internal/auth'
-import { getAccessState } from '@/lib/workflow.mjs'
 import SalesAccountForm from '@/components/internal/SalesAccountForm'
 
 const MONTHLY_PRICE = 149
@@ -21,7 +20,7 @@ export default async function InternalOpsPage() {
   // Cross-tenant SaaS metrics require the service role; access was checked above.
   const admin = createAdminClient()
   const [{ data: firms }, { data: recentDeals }, { data: accounts }] = await Promise.all([
-    admin.from('firms').select('id, name, created_at, trial_ends_at, stripe_subscription_status, stripe_cancel_at_period_end'),
+    admin.from('firms').select('id, name, created_at, stripe_subscription_status, stripe_cancel_at_period_end'),
     admin.from('deals').select('firm_id, updated_at').order('updated_at', { ascending: false }).limit(2000),
     context.supabase.from('sales_accounts').select('*, internal_users(full_name)').order('last_activity_at', { ascending: false }).limit(50),
   ])
@@ -30,10 +29,6 @@ export default async function InternalOpsPage() {
   // eslint-disable-next-line react-hooks/purity
   const now = Date.now()
   const paying = (firms ?? []).filter((firm) => firm.stripe_subscription_status === 'active')
-  const trialing = (firms ?? []).filter((firm) => {
-    if (firm.stripe_subscription_status === 'active') return false
-    return getAccessState({ trialEndsAt: firm.trial_ends_at, subscriptionStatus: firm.stripe_subscription_status }).trialActive
-  })
   const churning = paying.filter((firm) => firm.stripe_cancel_at_period_end)
   const newSignups30d = (firms ?? []).filter((firm) => now - new Date(firm.created_at).getTime() < 30 * 86_400_000)
 
@@ -50,7 +45,7 @@ export default async function InternalOpsPage() {
   const metrics = [
     ...(showRevenue ? [{ label: 'MRR', value: money(paying.length * MONTHLY_PRICE) }] : []),
     { label: 'Paying firms', value: String(paying.length) },
-    { label: 'Active trials', value: String(trialing.length) },
+    { label: 'Free workspaces', value: String((firms ?? []).length - paying.length) },
     { label: 'New signups (30d)', value: String(newSignups30d.length) },
     { label: 'Scheduled cancellations', value: String(churning.length) },
   ]
@@ -117,7 +112,7 @@ export default async function InternalOpsPage() {
               {health.map((firm) => (
                 <tr key={firm.id} style={{ borderTop: '1px solid rgba(112,112,125,0.15)' }}>
                   <td className="px-4 py-3" style={{ color: '#f4f4f8' }}>{firm.name}</td>
-                  <td className="px-4 py-3" style={{ color: '#c3c3d0' }}>{firm.stripe_subscription_status ?? 'trial'}</td>
+                  <td className="px-4 py-3" style={{ color: '#c3c3d0' }}>{firm.stripe_subscription_status ?? 'free'}</td>
                   <td className="px-4 py-3" style={{ color: '#c3c3d0' }}>
                     {firm.daysQuiet === null ? 'never' : firm.daysQuiet === 0 ? 'today' : `${firm.daysQuiet}d ago`}
                   </td>

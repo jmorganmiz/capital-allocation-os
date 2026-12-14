@@ -68,18 +68,11 @@ test('deal creation usage events power firm activation pulse', async () => {
   assert.match(migration, /usage_events_firm_event_created_idx/)
 })
 
-test('trial lifecycle is enforced by the application shell', async () => {
-  const [layout, gate, migration] = await Promise.all([
-    read('app/(app)/layout.tsx'),
-    read('components/billing/AccessGate.tsx'),
-    read('supabase/migrations/016_product_workflow.sql'),
-  ])
-  assert.match(layout, /trial_ends_at/)
-  assert.match(layout, /stripe_subscription_status/)
-  assert.match(layout, /<AccessGate/)
-  assert.match(gate, /Trial complete/)
-  assert.match(migration, /interval '30 days'/)
-  assert.match(migration, /interval '7 days'/)
+test('workspace shell requires a signed-in workspace member without a subscription gate', async () => {
+  const layout = await read('app/(app)/layout.tsx')
+  assert.match(layout, /if \(!user\) redirect\('\/login'\)/)
+  assert.match(layout, /if \(!profile\?\.firm_id\) redirect\('\/onboarding'\)/)
+  assert.doesNotMatch(layout, /AccessGate|trial_ends_at|stripe_subscription_status/)
 })
 
 test('navigation and public copy match the released inbox workflow', async () => {
@@ -120,15 +113,15 @@ test('deal records expose export-ready deal records', async () => {
   assert.match(xlsxRoute, /-export-record\.xlsx/)
 })
 test('underwriting is presented as Early Access instead of beta', async () => {
-  const [settingsCard, dealPage, pricing] = await Promise.all([
+  const [settingsCard, dealPage, hero] = await Promise.all([
     read('components/settings/UnderwritingAccessCard.tsx'),
     read('app/(app)/deals/[id]/page.tsx'),
-    read('components/Pricing.tsx'),
+    read('components/Hero.tsx'),
   ])
 
   assert.match(settingsCard, /Early Access/)
   assert.match(settingsCard, /Limited release/)
   assert.match(dealPage, /Early Access/)
-  assert.match(pricing, /Early Access/)
+  assert.match(hero, /Early Access/)
   assert.doesNotMatch(settingsCard, /Beta access|Private beta|Request beta access/)
 })

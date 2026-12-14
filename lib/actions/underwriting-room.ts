@@ -4,7 +4,6 @@ import { randomUUID } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { createAdminClient, createClient } from '@/lib/supabase/server'
 import { INTERNAL_UNDERWRITING_WORKER } from '@/lib/internal/underwriting-worker'
-import { assertFirmAccess } from '@/lib/billing-access'
 import type { Json, UnderwritingAssumption, UnderwritingRun, UnderwritingStep } from '@/lib/types/database'
 
 const PREFLIGHT_VERSION = 'underwriting-preflight-0.1.0'
@@ -98,9 +97,6 @@ async function getMembership(dealId?: string) {
     .eq('id', user.id)
     .single()
   if (!profile) return { error: 'Profile not found.' as const }
-
-  const accessError = await assertFirmAccess(supabase, profile.firm_id)
-  if (accessError) return { error: accessError }
 
   if (dealId) {
     const { data: deal } = await supabase

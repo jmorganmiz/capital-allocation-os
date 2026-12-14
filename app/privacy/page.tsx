@@ -92,7 +92,7 @@ export default function PrivacyPage() {
 
           <section>
             <h2 className="text-base font-semibold text-gray-900 mb-2">8. Data Retention</h2>
-            <p>We retain your data for as long as your account is active. If you cancel your subscription, we retain your data for 30 days to allow for reactivation, after which it may be permanently deleted. You may request immediate deletion by contacting us. Anonymized, aggregated usage data may be retained indefinitely for product improvement purposes.</p>
+            <p>We retain your data for as long as your account is active. If you close your account, we retain your data for 30 days to allow for reactivation, after which it may be permanently deleted. You may request immediate deletion by contacting us. Anonymized, aggregated usage data may be retained indefinitely for product improvement purposes.</p>
           </section>
 
           <section>

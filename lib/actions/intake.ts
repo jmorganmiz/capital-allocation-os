@@ -1,7 +1,6 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server'
-import { assertFirmAccess } from '@/lib/billing-access'
 import { revalidatePath } from 'next/cache'
 import { Webhook } from 'standardwebhooks'
 import { randomUUID } from 'node:crypto'
@@ -21,9 +20,6 @@ export async function retryInboundEmail(eventId: string) {
     .eq('id', user.id)
     .single()
   if (!profile) return { error: 'Profile not found.' }
-
-  const accessError = await assertFirmAccess(supabase, profile.firm_id)
-  if (accessError) return { error: accessError }
 
   const { data: event } = await supabase
     .from('inbound_email_events')
