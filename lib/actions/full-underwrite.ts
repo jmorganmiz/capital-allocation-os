@@ -454,7 +454,7 @@ export async function processNextFullUnderwriteStep(
     const queued = (steps ?? []).some((item) => item.status === 'queued' || item.status === 'running')
     const failed = (steps ?? []).some((item) => item.status === 'failed')
     const review = (steps ?? []).some((item) => item.status === 'needs_review')
-    const status = failed ? 'failed' : queued ? 'running' : review ? 'needs_review' : 'completed'
+    const status = failed ? 'failed' : review ? 'needs_review' : queued ? 'running' : 'completed'
     const { data: updatedRun } = await admin.from('underwriting_runs').update({
       status,
       completed_at: queued ? null : new Date().toISOString(),
@@ -566,6 +566,58 @@ export async function reviewExtractedUnderwritingFact(
     console.error('[full-underwrite] fact review failed:', error instanceof Error ? error.message : 'unknown error')
     return { error: error instanceof Error ? error.message : 'Could not review extracted fact.' }
   }
+}
+
+export async function acknowledgeFullUnderwriteCheckpoint(
+  runId: string,
+  stepKey: string,
+  note: string,
+): Promise<{ run?: UnderwritingRun; steps?: UnderwritingStep[]; error?: string }> {
+  if (!['scenario_reconciliation', 'source_coverage'].includes(stepKey)) {
+    return { error: 'This workstream cannot be acknowledged.' }
+  }
+  const rationale = typeof note === 'string' ? note.trim() : ''
+  if (rationale.length < 20 || rationale.length > 2000) {
+    return { error: 'Enter a review note between 20 and 2,000 characters.' }
+  }
+
+  const context = await membership()
+  if ('error' in context) return context
+  const { firmId, user } = context
+  const admin = createAdminClient()
+  const { data: run } = await admin.from('underwriting_runs').select('*')
+    .eq('id', runId).eq('firm_id', firmId).eq('run_type', 'full_underwrite')
+    .in('status', ['running', 'needs_review']).maybeSingle()
+  if (!run) return { error: 'This Full Underwrite is not open for review.' }
+
+  const { data: step } = await admin.from('underwriting_steps').select('*')
+    .eq('run_id', runId).eq('firm_id', firmId).eq('step_key', stepKey)
+    .eq('status', 'needs_review').maybeSingle()
+  if (!step) return { error: 'This workstream is no longer awaiting review.' }
+
+  const reviewedAt = new Date().toISOString()
+  const { data: reviewed, error: reviewError } = await admin.from('underwriting_steps').update({
+    status: 'completed',
+    artifact: {
+      ...record(step.artifact),
+      analyst_review: { note: rationale, reviewed_by: user.id, reviewed_at: reviewedAt },
+    },
+    completed_at: reviewedAt,
+  }).eq('id', step.id).eq('firm_id', firmId).eq('status', 'needs_review').select('id').maybeSingle()
+  if (reviewError || !reviewed) return { error: 'Could not save this workstream review.' }
+
+  const { data: steps, error: stepsError } = await admin.from('underwriting_steps').select('*')
+    .eq('run_id', runId).eq('firm_id', firmId).order('position')
+  revalidatePath(`/deals/${run.deal_id}`)
+  if (stepsError) return { error: 'Review saved. Reload the deal to continue execution.' }
+
+  let updatedRun = run
+  if (run.status === 'needs_review' && !steps?.some((item) => item.status === 'needs_review' || item.status === 'failed')) {
+    const { data } = await admin.from('underwriting_runs').update({ status: 'running' })
+      .eq('id', runId).eq('firm_id', firmId).eq('status', 'needs_review').select('*').maybeSingle()
+    updatedRun = data ?? run
+  }
+  return { run: updatedRun, steps: steps ?? [] }
 }
 
 export async function continueWithLockedUnderwritingInputs(

@@ -285,3 +285,11 @@ test('execution uses refreshed workspace usage and revision counts after a run f
   assert.match(fullRoom, /run\?\.status === 'failed' \? 'Execution failed'/)
   assert.match(fullAction, /revalidatePath\(`\/deals\/\$\{run\.deal_id\}\`\)/)
 })
+
+test('flagged execution checkpoints can resume only after a recorded review', () => {
+  assert.match(fullRoom, /Acknowledge and continue/)
+  assert.match(fullAction, /\['scenario_reconciliation', 'source_coverage'\]\.includes\(stepKey\)/)
+  assert.match(fullAction, /analyst_review: \{ note: rationale, reviewed_by: user.id, reviewed_at: reviewedAt \}/)
+  assert.match(fullAction, /\.eq\('id', step.id\)\.eq\('firm_id', firmId\)\.eq\('status', 'needs_review'\)/)
+  assert.match(fullAction, /failed \? 'failed' : review \? 'needs_review' : queued \? 'running'/)
+})

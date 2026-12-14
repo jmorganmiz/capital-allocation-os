@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { continueWithLockedUnderwritingInputs, processNextFullUnderwriteStep, reviewExtractedUnderwritingFact, startFullUnderwrite } from '@/lib/actions/full-underwrite'
+import { acknowledgeFullUnderwriteCheckpoint, continueWithLockedUnderwritingInputs, processNextFullUnderwriteStep, reviewExtractedUnderwritingFact, startFullUnderwrite } from '@/lib/actions/full-underwrite'
 import type { Json, UnderwritingAssumption, UnderwritingRun, UnderwritingStep } from '@/lib/types/database'
 
 type Props = {
@@ -57,6 +57,7 @@ export default function FullUnderwriteExecution({ dealId, preflightRun, initialR
   const [assumptions, setAssumptions] = useState(initialAssumptions)
   const [working, setWorking] = useState(false)
   const [reviewingId, setReviewingId] = useState('')
+  const [checkpointNote, setCheckpointNote] = useState('')
   const [revisions, setRevisions] = useState<Record<string, string>>(() => Object.fromEntries(initialAssumptions.map((fact) => [fact.id, editFact(fact)])))
   const [error, setError] = useState('')
   const preflightApproved = Boolean(preflightRun?.approved_at && preflightRun.status === 'completed')
@@ -64,6 +65,9 @@ export default function FullUnderwriteExecution({ dealId, preflightRun, initialR
     && (run?.status === 'queued' || run?.status === 'running' || run?.status === 'needs_review')
   const completed = steps.filter((step) => step.status === 'completed').length
   const flagged = steps.filter((step) => step.status === 'needs_review' || step.status === 'failed').length
+  const checkpoint = steps.find((step) => step.status === 'needs_review'
+    && ['scenario_reconciliation', 'source_coverage'].includes(step.step_key))
+  const canResume = executionPending && flagged === 0 && steps.some((step) => step.status === 'queued')
   const output = record(run?.output_snapshot ?? null)
   const sensitivity = record((output.sensitivity ?? null) as Json | null)
   const exitShifts = Array.isArray(sensitivity.exit_cap_shifts) ? sensitivity.exit_cap_shifts : []
@@ -146,6 +150,21 @@ export default function FullUnderwriteExecution({ dealId, preflightRun, initialR
     }
   }
 
+  async function reviewCheckpoint() {
+    if (!run || !checkpoint || working) return
+    setWorking(true)
+    setError('')
+    const result = await acknowledgeFullUnderwriteCheckpoint(run.id, checkpoint.step_key, checkpointNote)
+    if (result.error || !result.steps) {
+      setError(result.error ?? 'Could not save the workstream review.')
+      setWorking(false)
+      return
+    }
+    setCheckpointNote('')
+    setSteps(result.steps)
+    await process(run.id, result.steps)
+  }
+
   async function continueLocked() {
     if (!run || working) return
     setWorking(true)
@@ -168,6 +187,7 @@ export default function FullUnderwriteExecution({ dealId, preflightRun, initialR
         </div>
         <div className="app-full-execution-action">
           <span>{Math.max(0, monthlyAllowance - usedCredits)} of {monthlyAllowance} remaining</span>
+          {canResume && <button type="button" disabled={working} onClick={() => run && process(run.id, steps)}>Resume execution</button>}
           <button type="button" onClick={start} disabled={!preflightApproved || working || executionPending || revisionCount >= 3 || (revisionCount === 0 && usedCredits >= monthlyAllowance)}>
             {working ? 'Executing…' : executionPending ? 'Run in progress' : revisionCount === 0 ? 'Run approved package · 1 credit' : revisionCount < 3 ? `Run included revision · ${revisionCount - 1}/2 used` : 'Revision limit reached'}
           </button>
@@ -195,6 +215,20 @@ export default function FullUnderwriteExecution({ dealId, preflightRun, initialR
               </article>
             ))}
           </div>
+          {checkpoint && (
+            <div className="app-extraction-review">
+              <h3>Review {checkpoint.label.toLowerCase()}</h3>
+              <p>{checkpoint.artifact_summary}</p>
+              <div className="app-risk-review">
+                <label htmlFor="execution-checkpoint-note">Review note</label>
+                <textarea id="execution-checkpoint-note" value={checkpointNote} maxLength={2000}
+                  onChange={(event) => setCheckpointNote(event.target.value)} />
+                <button type="button" onClick={reviewCheckpoint} disabled={working || checkpointNote.trim().length < 20}>
+                  Acknowledge and continue
+                </button>
+              </div>
+            </div>
+          )}
           {extractionWarnings.length > 0 && (
             <div className="app-extraction-warnings">
               <strong>Extraction guardrails</strong>
