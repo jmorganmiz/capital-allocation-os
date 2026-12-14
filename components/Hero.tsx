@@ -15,7 +15,7 @@ export function Hero() {
             <Link className="btn-primary" href="/signup">Start free — no credit card</Link>
             <a className="btn-ghost" href="#demo">Explore interactive demo</a>
           </div>
-          <p className="hero-proof">Underwriting Pro is in Early Access</p>
+          <p className="hero-proof">Unlimited Quick Pencils and three Full Underwrites per month</p>
         </div>
 
         <div className="scroll-hint" aria-hidden="true">

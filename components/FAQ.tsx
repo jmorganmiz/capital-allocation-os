@@ -5,7 +5,7 @@ import { useState } from 'react'
 const FAQS = [
   {
     q: 'Is Dealstash free?',
-    a: 'Yes. Anyone can create a free workspace without a credit card. Underwriting Pro is available through Early Access.',
+    a: 'Yes. Anyone can create a free workspace without a credit card. Your workspace includes unlimited Quick Pencils and three Full Underwrites per month.',
   },
   {
     q: 'How does the AI parse offering memorandums?',

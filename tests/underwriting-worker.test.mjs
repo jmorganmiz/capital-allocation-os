@@ -41,7 +41,7 @@ test('platform admins can monitor and requeue underwriting runs', () => {
   const platformAdmin = read('lib/actions/platform-admin.ts')
 
   assert.match(adminPage, /UnderwritingOpsMonitor/)
-  assert.match(adminPage, /Underwriting Early Access/)
+  assert.match(adminPage, /Underwriting operations/)
   assert.match(monitor, /Underwriting operations/)
   assert.match(monitor, /runNeedsAttention/)
   assert.match(monitor, /Requeue run/)

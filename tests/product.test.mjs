@@ -112,16 +112,16 @@ test('deal records expose export-ready deal records', async () => {
   assert.match(xlsxRoute, /application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet/)
   assert.match(xlsxRoute, /-export-record\.xlsx/)
 })
-test('underwriting is presented as Early Access instead of beta', async () => {
-  const [settingsCard, dealPage, hero] = await Promise.all([
-    read('components/settings/UnderwritingAccessCard.tsx'),
+test('underwriting is self-serve with a visible monthly allowance', async () => {
+  const [settings, dealPage, hero] = await Promise.all([
+    read('app/(app)/settings/page.tsx'),
     read('app/(app)/deals/[id]/page.tsx'),
     read('components/Hero.tsx'),
   ])
 
-  assert.match(settingsCard, /Early Access/)
-  assert.match(settingsCard, /Limited release/)
-  assert.match(dealPage, /Early Access/)
-  assert.match(hero, /Early Access/)
-  assert.doesNotMatch(settingsCard, /Beta access|Private beta|Request beta access/)
+  assert.match(hero, /three Full Underwrites per month/)
+  for (const page of [settings, dealPage]) {
+    assert.match(page, /full_underwrite_allowance_usage/)
+    assert.doesNotMatch(page, /Early Access|underwriting_access_requests/)
+  }
 })

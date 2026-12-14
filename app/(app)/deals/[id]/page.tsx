@@ -99,19 +99,16 @@ export default async function DealPage({ params }: Props) {
     : null
   const noiByYear = Array.isArray(executionOutput?.noiByYear) ? executionOutput.noiByYear : []
   const underwrittenYearOneNoi = Number.isFinite(Number(noiByYear[0])) ? Number(noiByYear[0]) : null
-  const billingPeriodStart = entitlement?.current_period_start ?? new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString()
-  const billingPeriodEnd = entitlement?.current_period_end ?? new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1).toISOString()
-  const { data: allowanceRuns } = entitlement?.underwriting_enabled
-    ? await supabase.from('underwriting_runs')
-      .select('parent_run_id, status, credits_reserved, credits_settled, model_version')
-      .eq('run_type', 'full_underwrite')
-      .like('model_version', 'full-underwrite-billable-%')
+  const month = new Date()
+  const billingPeriodStart = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1)).toISOString()
+  const billingPeriodEnd = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 1)).toISOString()
+  const { data: usage } = entitlement?.underwriting_enabled
+    ? await supabase.from('full_underwrite_allowance_usage')
+      .select('credits')
       .gte('created_at', billingPeriodStart)
       .lt('created_at', billingPeriodEnd)
     : { data: [] }
-  const usedUnderwriteCredits = (allowanceRuns ?? [])
-    .filter((item) => !(item.status === 'failed' || item.status === 'canceled') || item.credits_settled > 0)
-    .reduce((total, item) => total + Number(item.credits_reserved), 0)
+  const usedUnderwriteCredits = (usage ?? []).reduce((total, item) => total + Number(item.credits), 0)
   const { count: currentRevisionCount } = latestFullRun && entitlement?.underwriting_enabled
     ? await supabase.from('underwriting_runs')
       .select('id', { count: 'exact', head: true })
@@ -260,7 +257,7 @@ export default async function DealPage({ params }: Props) {
               />
               <QuickPencil
                 dealId={deal.id}
-                entitlementLabel={entitlement.plan_key === 'underwriting_beta' ? 'Early Access' : 'Active'}
+                entitlementLabel="Active"
                 monthlyAllowance={entitlement.monthly_underwrite_allowance}
                 initialRuns={underwritingRuns ?? []}
                 defaults={{

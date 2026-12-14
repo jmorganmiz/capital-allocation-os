@@ -139,12 +139,14 @@ export async function startFullUnderwrite(
     })
     if (reserveError) {
       const message = reserveError.message.includes('UNDERWRITE_ALLOWANCE_EXCEEDED')
-        ? 'Your firm has used its Full Underwrite allowance for this billing period.'
+        ? 'Your firm has used its Full Underwrite allowance for this month.'
         : reserveError.message.includes('REVISION_LIMIT_REACHED')
           ? 'This approved preflight already used its two included revisions. Approve a new preflight package to continue.'
-          : reserveError.message.includes('UNDERWRITING_NOT_ENABLED')
-            ? 'Underwriting Pro is not enabled.'
-            : reserveError.message
+          : reserveError.message.includes('UNDERWRITE_IN_PROGRESS')
+            ? 'Finish the current run before starting a revision.'
+            : reserveError.message.includes('UNDERWRITING_NOT_ENABLED')
+              ? 'Underwriting Pro is not enabled.'
+              : reserveError.message
       return { error: message }
     }
     const effectiveRunId = reservedRunId ?? runId

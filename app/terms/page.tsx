@@ -35,7 +35,7 @@ export default function TermsPage() {
 
           <section>
             <h2 className="text-base font-semibold text-gray-900 mb-2">5. Workspace Access</h2>
-            <p>Dealstash workspaces are free to create and use. Features in Early Access may require approval and have usage limits.</p>
+            <p>Dealstash workspaces are free to create and use. Each workspace includes three Full Underwrites per calendar month.</p>
           </section>
 
           <section>

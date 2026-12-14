@@ -9,7 +9,6 @@ import { getStripe } from '@/lib/stripe'
 import BuyBoxSettings from '@/components/settings/BuyBoxSettings'
 import { getBuyBoxes } from '@/lib/actions/buybox'
 import FirmMemorySettings from '@/components/settings/FirmMemorySettings'
-import UnderwritingAccessCard from '@/components/settings/UnderwritingAccessCard'
 import UnderwritingQualityLab from '@/components/settings/UnderwritingQualityLab'
 import BrokerPortalSettings from '@/components/settings/BrokerPortalSettings'
 
@@ -60,7 +59,6 @@ export default async function SettingsPage() {
     buyBoxResult,
     { data: firmMemories },
     { data: underwritingEntitlement },
-    { data: underwritingAccessRequest },
     { data: underwritingFacts },
   ] = await Promise.all([
     supabase.from('deal_stages').select('*').order('position'),
@@ -77,23 +75,19 @@ export default async function SettingsPage() {
       .in('feedback_type', ['saved', 'correction', 'firm_rule'])
       .order('updated_at', { ascending: false }),
     supabase.from('firm_entitlements').select('*').eq('firm_id', firmId).maybeSingle(),
-    supabase.from('underwriting_access_requests').select('*').eq('firm_id', firmId).maybeSingle(),
     supabase.from('underwriting_assumptions').select('run_id, approval_status, source_type, confidence').eq('firm_id', firmId).limit(5000),
   ])
-  const underwritingPeriodStart = underwritingEntitlement?.current_period_start ?? new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString()
-  const underwritingPeriodEnd = underwritingEntitlement?.current_period_end ?? new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1).toISOString()
-  const { data: underwritingUsageRuns } = underwritingEntitlement?.underwriting_enabled
-    ? await supabase.from('underwriting_runs')
-      .select('status, credits_reserved, credits_settled')
-      .eq('run_type', 'full_underwrite')
-      .like('model_version', 'full-underwrite-billable-%')
+  const month = new Date()
+  const underwritingPeriodStart = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1)).toISOString()
+  const underwritingPeriodEnd = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 1)).toISOString()
+  const { data: usage } = underwritingEntitlement?.underwriting_enabled
+    ? await supabase.from('full_underwrite_allowance_usage')
+      .select('credits')
       .gte('created_at', underwritingPeriodStart)
       .lt('created_at', underwritingPeriodEnd)
     : { data: [] }
+  const underwritingCreditsUsed = (usage ?? []).reduce((total, item) => total + Number(item.credits), 0)
   const underwritingAllowance = underwritingEntitlement?.monthly_underwrite_allowance ?? 0
-  const underwritingCreditsUsed = (underwritingUsageRuns ?? [])
-    .filter((item) => !(item.status === 'failed' || item.status === 'canceled') || item.credits_settled > 0)
-    .reduce((total, item) => total + Number(item.credits_reserved), 0)
   const documentFacts = (underwritingFacts ?? []).filter((fact) => ['om_stated', 'rent_roll', 't12', 'public_record', 'analyst_override'].includes(fact.source_type))
   const reviewedFacts = documentFacts.filter((fact) => fact.approval_status !== 'needs_review')
   const confidenceValues = documentFacts.map((fact) => Number(fact.confidence)).filter(Number.isFinite)
@@ -121,7 +115,7 @@ export default async function SettingsPage() {
             <p style={{ color: 'var(--app-faint)', fontSize: '10px', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase' }}>Configuration</p>
           </div>
           {showBilling && <a href="#billing">Billing</a>}
-          <a href="#underwriting-beta">Underwriting Pro</a>
+          <a href="#underwriting">Underwriting Pro</a>
           <a href="#quality-lab">OM Quality</a>
           <a href="#team">Team</a>
           <a href="#broker-portal">Broker Portal</a>
@@ -142,14 +136,15 @@ export default async function SettingsPage() {
               <BillingSettings cancelAtPeriodEnd={cancelAtPeriodEnd} currentPeriodEnd={currentPeriodEnd} />
             </section>
           )}
-          <section id="underwriting-beta" className="app-section-anchor">
-            <UnderwritingAccessCard enabled={Boolean(underwritingEntitlement?.underwriting_enabled)} initialRequest={underwritingAccessRequest ?? null} />
+          <section id="underwriting" className="app-section-anchor">
+            <div className="app-settings-section-header"><div><h2>Underwriting Pro</h2></div></div>
+            <p className="app-settings-section-copy">Open the Underwriting tab on any deal to run a Quick Pencil or begin a Full Underwrite.</p>
             {underwritingEntitlement?.underwriting_enabled && (
               <div className="app-underwriting-usage">
                 <div>
                   <p>Full Underwrite allowance</p>
                   <strong>{Math.max(0, underwritingAllowance - underwritingCreditsUsed)} remaining</strong>
-                  <span>{underwritingCreditsUsed} of {underwritingAllowance} used or reserved this period</span>
+                  <span>{underwritingCreditsUsed} of {underwritingAllowance} used or reserved this month (UTC)</span>
                 </div>
                 <div className="app-underwriting-usage-track"><span style={{ width: `${underwritingAllowance ? Math.min(100, (underwritingCreditsUsed / underwritingAllowance) * 100) : 0}%` }} /></div>
                 <small>Each approved package includes one Full Underwrite and two revisions. Failed or canceled runs do not consume the allowance.</small>
