@@ -9,11 +9,12 @@ interface SearchParams {
 }
 
 function formatDate(value: string | null) {
-  if (!value) return '—'
+  if (!value) return 'â€”'
   return new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
-export default async function GraveyardPage({ searchParams }: { searchParams: SearchParams }) {
+export default async function GraveyardPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const filters = await searchParams
   const supabase = await createClient()
 
   const { data: dealsData } = await supabase
@@ -38,9 +39,9 @@ export default async function GraveyardPage({ searchParams }: { searchParams: Se
   })
 
   const filtered = archivedDeals
-    .filter((deal: any) => !searchParams.market || deal.market === searchParams.market)
-    .filter((deal: any) => !searchParams.deal_type || deal.deal_type === searchParams.deal_type)
-    .filter((deal: any) => !searchParams.q || deal.title.toLowerCase().includes(searchParams.q.toLowerCase()))
+    .filter((deal: any) => !filters.market || deal.market === filters.market)
+    .filter((deal: any) => !filters.deal_type || deal.deal_type === filters.deal_type)
+    .filter((deal: any) => !filters.q || deal.title.toLowerCase().includes(filters.q.toLowerCase()))
 
   const topKillReason = Object.entries(killCounts).sort((a, b) => b[1] - a[1])[0]
   const topMarket = Object.entries(marketCounts).sort((a, b) => b[1] - a[1])[0]
@@ -95,13 +96,13 @@ export default async function GraveyardPage({ searchParams }: { searchParams: Se
         </div>
 
         <form className="app-graveyard-toolbar">
-          <input name="q" defaultValue={searchParams.q} placeholder="Search deals..." className="input-base" />
-          <select name="market" defaultValue={searchParams.market} className="input-base">
+          <input name="q" defaultValue={filters.q} placeholder="Search deals..." className="input-base" />
+          <select name="market" defaultValue={filters.market} className="input-base">
             <option value="">All markets</option>
             {uniqueMarkets.map(market => <option key={market} value={market}>{market}</option>)}
           </select>
           <button type="submit" className="btn-secondary">Filter</button>
-          {(searchParams.q || searchParams.market) && (
+          {(filters.q || filters.market) && (
             <a href="/graveyard" className="btn-ghost">Clear</a>
           )}
         </form>
@@ -130,8 +131,8 @@ export default async function GraveyardPage({ searchParams }: { searchParams: Se
                     <p className="muted">No decision note captured.</p>
                   )}
                 </div>
-                <span>{deal.market ?? '—'}</span>
-                <span className="app-graveyard-reason">{deal.killEvent?.kill_reasons?.name ?? '—'}</span>
+                <span>{deal.market ?? 'â€”'}</span>
+                <span className="app-graveyard-reason">{deal.killEvent?.kill_reasons?.name ?? 'â€”'}</span>
                 <span>{formatDate(deal.archived_at)}</span>
                 <form action={reactivateDeal.bind(null, deal.id)}>
                   <button type="submit" className="btn-secondary">Reactivate</button>
