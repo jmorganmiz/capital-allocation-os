@@ -55,6 +55,9 @@
     "zod": "4.6.6",
     "exceljs": {
       "unzipper": "0.12.5"
+    },
+    "archiver-utils": {
+      "glob": "15.0.3"
     }
   }
 }
