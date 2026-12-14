@@ -1,0 +1,26 @@
+name: QA archive dependency
+on:
+  push:
+    branches: [codex/qa-archive-dependency]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve patched archive dependency
+        run: |
+          npm pkg set 'overrides.archiver-utils.glob=15.0.3'
+          npm install --ignore-scripts
+          node -e 'const Excel = require("exceljs"); (async () => { const w = new Excel.Workbook(); w.addWorksheet("QA").addRow(["NOI", 150000]); const r = new Excel.Workbook(); await r.xlsx.load(await w.xlsx.writeBuffer()); if (r.getWorksheet("QA").getCell("B1").value !== 150000) throw Error("Round trip failed"); console.log("XLSX round trip passed"); })().catch(e => { console.error(e); process.exitCode = 1 })'
+          npm audit --omit=dev
+          npm run typecheck
+          npm test
+          printf 'QA_LOCK_PATCH='
+          git diff --binary -- package.json package-lock.json | gzip -c | base64 -w0
+          printf '\n'
