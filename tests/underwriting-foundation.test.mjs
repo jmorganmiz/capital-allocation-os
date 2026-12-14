@@ -277,3 +277,11 @@ test('Underwriting readiness checklist keeps IC blockers visible after refresh',
   assert.match(readiness, /Add risk narrative before IC readiness/)
   assert.match(readiness, /Approve and lock the preflight package/)
 })
+
+test('execution uses refreshed workspace usage and revision counts after a run fails', () => {
+  assert.doesNotMatch(fullRoom, /setCreditsUsed|setVersionsUsed/)
+  assert.match(fullRoom, /monthlyAllowance - usedCredits/)
+  assert.match(fullRoom, /executionPending \|\| revisionCount >= 3/)
+  assert.match(fullRoom, /run\?\.status === 'failed' \? 'Execution failed'/)
+  assert.match(fullAction, /revalidatePath\(`\/deals\/\$\{run\.deal_id\}\`\)/)
+})

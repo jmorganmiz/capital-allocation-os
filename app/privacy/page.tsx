@@ -60,7 +60,7 @@ export default function PrivacyPage() {
             <h2 className="text-base font-semibold text-gray-900 mb-2">5. Data Sharing</h2>
             <p>We do not sell, trade, or rent your personal information to third parties. We may share your information only in the following limited circumstances:</p>
             <ul className="list-disc pl-5 mt-2 space-y-1">
-              <li><strong>Service Providers:</strong> We share data with infrastructure providers (Supabase, Vercel, Stripe) solely to operate the Service. These providers are contractually bound to protect your data.</li>
+              <li><strong>Service Providers:</strong> We use Supabase for authentication and storage, Vercel for hosting, Resend to receive and send deal-related emails, and Stripe to manage existing subscriptions. When you use AI features, we may send relevant deal information and document content, including offering memorandums, to Anthropic to extract facts or generate responses.</li>
               <li><strong>Legal Requirements:</strong> We may disclose your information if required by law, regulation, legal process, or governmental request.</li>
               <li><strong>Business Transfers:</strong> In the event of a merger, acquisition, or sale of assets, your information may be transferred as part of that transaction with notice to you.</li>
               <li><strong>With Your Consent:</strong> We may share information for any other purpose with your explicit consent.</li>

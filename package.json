@@ -27,7 +27,7 @@
     "date-fns": "^4.1.0",
     "exceljs": "^4.4.0",
     "lucide-react": "^1.7.0",
-    "next": "^16.2.9",
+    "next": "^16.5.1",
     "papaparse": "^5.5.3",
     "pdf-lib": "^1.17.1",
     "pdf-parse": "^2.4.5",
@@ -50,7 +50,11 @@
   },
   "overrides": {
     "postcss": "8.5.23",
-    "ws": "8.21.0",
-    "uuid": "11.1.1"
+    "ws": "8.23.0",
+    "uuid": "11.1.1",
+    "zod": "4.6.6",
+    "exceljs": {
+      "unzipper": "0.12.5"
+    }
   }
 }

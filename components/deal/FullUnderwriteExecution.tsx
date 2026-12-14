@@ -58,10 +58,10 @@ export default function FullUnderwriteExecution({ dealId, preflightRun, initialR
   const [working, setWorking] = useState(false)
   const [reviewingId, setReviewingId] = useState('')
   const [revisions, setRevisions] = useState<Record<string, string>>(() => Object.fromEntries(initialAssumptions.map((fact) => [fact.id, editFact(fact)])))
-  const [creditsUsed, setCreditsUsed] = useState(usedCredits)
-  const [versionsUsed, setVersionsUsed] = useState(revisionCount)
   const [error, setError] = useState('')
   const preflightApproved = Boolean(preflightRun?.approved_at && preflightRun.status === 'completed')
+  const executionPending = run?.parent_run_id === preflightRun?.id
+    && (run?.status === 'queued' || run?.status === 'running' || run?.status === 'needs_review')
   const completed = steps.filter((step) => step.status === 'completed').length
   const flagged = steps.filter((step) => step.status === 'needs_review' || step.status === 'failed').length
   const output = record(run?.output_snapshot ?? null)
@@ -121,8 +121,6 @@ export default function FullUnderwriteExecution({ dealId, preflightRun, initialR
     }
     const created = result.steps ?? []
     setRun(result.run)
-    if (result.run.credits_reserved > 0) setCreditsUsed((value) => value + result.run!.credits_reserved)
-    setVersionsUsed((value) => value + 1)
     setSteps(created)
     setWorking(false)
     await process(result.run.id, created)
@@ -169,9 +167,9 @@ export default function FullUnderwriteExecution({ dealId, preflightRun, initialR
           <small>Runs the versioned financial model from the approved package. Document extraction and provider credits remain separate.</small>
         </div>
         <div className="app-full-execution-action">
-          <span>{Math.max(0, monthlyAllowance - creditsUsed)} of {monthlyAllowance} remaining</span>
-          <button type="button" onClick={start} disabled={!preflightApproved || working || versionsUsed >= 3 || (versionsUsed === 0 && creditsUsed >= monthlyAllowance)}>
-            {working ? 'Executing…' : versionsUsed === 0 ? 'Run approved package · 1 credit' : versionsUsed < 3 ? `Run included revision · ${versionsUsed - 1}/2 used` : 'Revision limit reached'}
+          <span>{Math.max(0, monthlyAllowance - usedCredits)} of {monthlyAllowance} remaining</span>
+          <button type="button" onClick={start} disabled={!preflightApproved || working || executionPending || revisionCount >= 3 || (revisionCount === 0 && usedCredits >= monthlyAllowance)}>
+            {working ? 'Executing…' : executionPending ? 'Run in progress' : revisionCount === 0 ? 'Run approved package · 1 credit' : revisionCount < 3 ? `Run included revision · ${revisionCount - 1}/2 used` : 'Revision limit reached'}
           </button>
         </div>
       </header>
@@ -186,7 +184,7 @@ export default function FullUnderwriteExecution({ dealId, preflightRun, initialR
           <div className="app-full-execution-progress">
             <strong>{completed} complete · {flagged} flagged</strong>
             <div><span style={{ width: `${steps.length ? (completed / steps.length) * 100 : 0}%` }} /></div>
-            <small>{run?.status === 'completed' ? 'Deterministic package complete' : run?.status === 'needs_review' ? 'Analyst review required' : 'Execution in progress'}</small>
+            <small>{run?.status === 'completed' ? 'Deterministic package complete' : run?.status === 'needs_review' ? 'Analyst review required' : run?.status === 'failed' ? 'Execution failed' : run?.status === 'canceled' ? 'Execution canceled' : 'Execution in progress'}</small>
           </div>
           <div className="app-full-execution-grid">
             {steps.map((step) => (
@@ -305,7 +303,7 @@ export default function FullUnderwriteExecution({ dealId, preflightRun, initialR
         <div className="app-full-execution-empty">
           <span>Ready</span>
           <strong>The approved package can now enter deterministic execution.</strong>
-          <p>This pass validates the run graph, source coverage, reconciliation, and financial outputs without consuming a Full Underwrite credit.</p>
+          <p>Starting a Full Underwrite reserves one credit. The credit is released if the run fails or is canceled.</p>
         </div>
       )}
       {error && <p className="app-uw-error" role="alert">{error}</p>}

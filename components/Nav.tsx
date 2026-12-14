@@ -12,7 +12,7 @@ export function Nav() {
         <li><a href="#faq">FAQ</a></li>
         <li><Link href="/login">Sign in</Link></li>
       </ul>
-      <Link className="nav-btn" href="/signup" aria-label="Start a free Dealstash trial">Start free →</Link>
+      <Link className="nav-btn" href="/signup" aria-label="Create a free Dealstash workspace">Start free →</Link>
     </nav>
   )
 }
