@@ -4,15 +4,15 @@ The GitHub Actions workflow `Underwriting recovery` calls the authenticated prod
 
 ## One-time setup
 
-1. In the Vercel Dealstash project, confirm the production environment has `CRON_SECRET`. If absent, create a strong random value and redeploy. Never paste its value into chat or commit it.
-2. In GitHub repository Settings → Secrets and variables → Actions, create repository secret `DEALSTASH_CRON_SECRET` with that same value.
-3. In Actions → Underwriting recovery, select Run workflow. Confirm the run succeeds and its summary reports visited runs and processed steps.
+1. Deploy the app version that verifies GitHub Actions identity tokens.
+2. In GitHub Actions, enable **Underwriting recovery** if it is disabled.
+3. Select **Run workflow** on `main` and verify that the job reports visited runs and processed steps.
 
-The workflow intentionally fails visibly when the secret is absent or the worker reports errors. Repository Actions must be enabled. It has no repository write permissions and prevents overlapping scheduled sweeps.
+The workflow requests a short-lived GitHub identity token. The app verifies the signature, intended endpoint, repository, workflow file, and branch. The existing daily Vercel cron continues to authenticate with its production `CRON_SECRET`.
 
 ## Operational checks
 
 - Inspect Actions failures and the in-app underwriting monitor.
 - Start a run and close its tab; verify it advances without client calls after a scheduled sweep.
 - Track queue age and throughput. The worker handles at most eight runs per sweep; move to a dedicated queue when this cannot keep up.
-- Rotate both secret values together and redeploy Vercel after updating its environment.
+- If this repository or workflow is renamed, update the trusted workflow identity in the app before the next run.

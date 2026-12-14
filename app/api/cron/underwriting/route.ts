@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { processNextFullUnderwriteStep } from '@/lib/actions/full-underwrite'
 import { processNextUnderwritingStep } from '@/lib/actions/underwriting-room'
 import { INTERNAL_UNDERWRITING_WORKER } from '@/lib/internal/underwriting-worker'
+import { isGitHubRecoveryToken } from '@/lib/internal/github-recovery-auth'
 import { createAdminClient } from '@/lib/supabase/server'
 
 export const runtime = 'nodejs'
@@ -12,19 +13,23 @@ const STALE_AFTER_MS = 15 * 60 * 1000
 const MAX_RUNS_PER_SWEEP = 8
 const MAX_STEPS_PER_RUN = 12
 const MAX_SWEEP_MS = 45 * 1000
+const recoverableStatuses = ['queued', 'running']
 
-function isAuthorized(request: Request) {
+async function isAuthorized(request: Request) {
   const auth = request.headers.get('authorization')
+  if (!auth?.startsWith('Bearer ')) return false
+  const token = auth.slice(7)
   const secret = process.env.CRON_SECRET
-  if (!secret || !auth?.startsWith('Bearer ')) return false
-  const provided = Buffer.from(auth.slice(7))
-  const expected = Buffer.from(secret)
-  return provided.length === expected.length && timingSafeEqual(provided, expected)
+  if (secret) {
+    const provided = Buffer.from(token)
+    const expected = Buffer.from(secret)
+    if (provided.length === expected.length && timingSafeEqual(provided, expected)) return true
+  }
+  return isGitHubRecoveryToken(token)
 }
 
 export async function GET(request: Request) {
-  if (!isAuthorized(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
+  if (!await isAuthorized(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const startedAt = Date.now()
   const admin = createAdminClient()
   const cutoff = new Date(startedAt - STALE_AFTER_MS).toISOString()
@@ -52,7 +57,7 @@ export async function GET(request: Request) {
         error_code: 'WORKER_STALLED_MAX_ATTEMPTS',
         error_message: 'This workstream stalled three times and requires support review.',
         completed_at: new Date().toISOString(),
-      }).eq('id', step.id).eq('status', 'running').select('id').maybeSingle()
+      }).eq('id', step.id).eq('status', 'running').lt('started_at', cutoff).select('id').maybeSingle()
       if (failed) {
         summary.staleFailed += 1
         await admin.from('underwriting_runs').update({
@@ -69,24 +74,28 @@ export async function GET(request: Request) {
         completed_at: null,
         error_code: 'WORKER_STALE_REQUEUED',
         error_message: 'Recovered automatically after the prior worker stopped reporting progress.',
-      }).eq('id', step.id).eq('status', 'running').select('id').maybeSingle()
+      }).eq('id', step.id).eq('status', 'running').lt('started_at', cutoff).select('id').maybeSingle()
       if (requeued) summary.staleRequeued += 1
     }
   }
 
-  const [{ data: queued, error: queuedError }, { data: retryable, error: retryableError }] = await Promise.all([
-    admin.from('underwriting_steps').select('run_id, underwriting_runs!inner(status)').in('underwriting_runs.status', ['running', 'failed']).eq('status', 'queued').order('created_at').limit(80),
-    admin.from('underwriting_steps').select('run_id, underwriting_runs!inner(status)').in('underwriting_runs.status', ['running', 'failed']).eq('status', 'failed').lt('attempts', 3).order('created_at').limit(40),
-  ])
-  if (queuedError || retryableError) {
+  const { data: queued, error: queuedError } = await admin
+    .from('underwriting_steps')
+    .select('run_id, underwriting_runs!inner(status)')
+    .in('underwriting_runs.status', recoverableStatuses)
+    .eq('status', 'queued')
+    .order('created_at')
+    .limit(80)
+  if (queuedError) {
     return NextResponse.json({ error: 'Unable to load pending underwriting work.' }, { status: 500 })
   }
-  const runIds = [...new Set([...(queued ?? []), ...(retryable ?? [])].map((step) => step.run_id))].slice(0, MAX_RUNS_PER_SWEEP)
+
+  const runIds = [...new Set((queued ?? []).map((step) => step.run_id))].slice(0, MAX_RUNS_PER_SWEEP)
 
   for (const runId of runIds) {
     if (Date.now() - startedAt > MAX_SWEEP_MS) break
     const { data: run } = await admin.from('underwriting_runs').select('run_type, status').eq('id', runId).single()
-    if (!run || ['completed', 'canceled', 'needs_review'].includes(run.status)) continue
+    if (!run || !recoverableStatuses.includes(run.status)) continue
     if (run.run_type !== 'preflight' && run.run_type !== 'full_underwrite') continue
     summary.runsVisited += 1
 
@@ -101,9 +110,8 @@ export async function GET(request: Request) {
       }
       summary.stepsProcessed += 1
       const steps = result.steps ?? []
-      if (steps.some((step) => step.status === 'needs_review')) break
-      const retryableWork = steps.some((step) => step.status === 'queued' || (step.status === 'failed' && step.attempts < 3))
-      if (!retryableWork) break
+      if (steps.some((step) => step.status === 'needs_review' || step.status === 'failed')) break
+      if (!steps.some((step) => step.status === 'queued')) break
     }
   }
 
